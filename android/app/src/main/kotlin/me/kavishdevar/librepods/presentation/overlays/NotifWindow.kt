@@ -99,7 +99,6 @@ class NotifWindow(context: Context, appSettings: Any? = null) {
         }
     }
 
-    class DummyContext: Application() {}
 
     /**
      * Counterpart of [IslandWindow.show].
@@ -111,6 +110,7 @@ class NotifWindow(context: Context, appSettings: Any? = null) {
      * [onReverseAction] runs when the "Take over" action is tapped (shown for
      * [IslandType.MOVED_TO_OTHER_DEVICE] when not [reversed]).
      */
+    @Suppress("UNUSED_PARAMETER")
     fun show(
         name: String,
         batteryPercentage: Int,
@@ -119,7 +119,7 @@ class NotifWindow(context: Context, appSettings: Any? = null) {
         otherDeviceName: String? = null,
         onReverseAction: () -> Unit = {},
         batteries: Set<Battery> = emptySet(),
-        context: Context = DummyContext()
+        context: Context? = null
     ) {
         var batteryLevel: Int = batteryPercentage;
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -157,7 +157,7 @@ class NotifWindow(context: Context, appSettings: Any? = null) {
                 addAction(ACTION_TAKE_OVER)
                 addAction(ACTION_DISMISSED)
             }
-            ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            ContextCompat.registerReceiver(this.context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             receiverRegistered = true
         }
 
