@@ -74,7 +74,7 @@ import me.kavishdevar.librepods.data.app.LibrePodsIntents
 import me.kavishdevar.librepods.database.app.AppSettingsEntity
 import me.kavishdevar.librepods.presentation.activities.MainActivity
 import me.kavishdevar.librepods.presentation.overlays.IslandType
-import me.kavishdevar.librepods.presentation.overlays.IslandWindow
+import me.kavishdevar.librepods.presentation.overlays.NotifWindow
 import me.kavishdevar.librepods.presentation.overlays.ProximityCardWindow
 import me.kavishdevar.librepods.presentation.widgets.BatteryWidget
 import me.kavishdevar.librepods.utils.MediaController
@@ -147,8 +147,8 @@ class LibrePodsService: Service() {
         (application as LibrePodsApplication).healthConnectClient
     }
 
-    private val islandWindow: IslandWindow by lazy {
-        (application as LibrePodsApplication).islandWindow
+    private val notifWindow: NotifWindow by lazy {
+        NotifWindow(this)
     }
 
     private val proximityCardWindow: ProximityCardWindow by lazy {
@@ -607,7 +607,7 @@ class LibrePodsService: Service() {
                     bleManager.updateScanMode(settings.bleScanMode)
                 }
 
-                islandWindow.updateSettings(settings)
+                notifWindow.updateSettings(settings)
                 oldAppSettings = settings
             }
         }
@@ -699,7 +699,7 @@ class LibrePodsService: Service() {
                         Log.d(TAG, "updating widgets")
                         updateWidgets()
 
-                        if (islandWindow.isVisible) {
+                        if (notifWindow.isVisible) {
                             Log.d(TAG, "updating island window")
                             val leftBattery = state.battery.find { it.component == BatteryComponent.LEFT }
                             val rightBattery = state.battery.find { it.component == BatteryComponent.RIGHT }
@@ -714,7 +714,7 @@ class LibrePodsService: Service() {
                                 else -> 0
                             }
 
-                            islandWindow.updateBattery(displayBatteryLevel)
+                            notifWindow.updateBattery(displayBatteryLevel)
                         }
 
                         if (proximityCardWindow.isVisible) proximityCardWindow.updateBatteries(state.battery)
@@ -981,47 +981,19 @@ class LibrePodsService: Service() {
                 }
 
                 if (settings.showIslandPopup) {
-                    if (!Settings.canDrawOverlays(this)) {
-                        Log.w(TAG, "No permission for SYSTEM_ALERT_WINDOW")
-                        return
-                    }
-
-                    Log.i(TAG, "Showing island for device ${device.macAddress.toRedactedString()}")
+                    Log.i(TAG, "Showing notification for device ${device.macAddress.toRedactedString()}")
 
                     val leftBattery = state.battery.find { it.component == BatteryComponent.LEFT }?.level ?: 0
                     val rightBattery = state.battery.find { it.component == BatteryComponent.RIGHT }?.level ?: 0
                     val batteryPercentage = leftBattery.coerceAtMost(rightBattery)
 
-                    islandWindow.show(
+                    notifWindow.show(
                         name = metadata.name,
-                        batteryLevel = batteryPercentage,
+                        batteryPercentage = batteryPercentage,
+                        context = this,
                         type = type,
                         reversed = reversed,
-                        otherDeviceName = otherDeviceName,
-
-                        openApp = {
-                            val intent = Intent(
-                                this,
-                                MainActivity::class.java,
-                            ).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            startActivity(intent)
-                        },
-
-                        showOffListeningMode = state.controlStates[ControlCommandIdentifier.ALLOW_OFF_OPTION]?.getOrNull(0)?.toInt() == 1,
-                        noiseControlModeValue = state.controlStates[ControlCommandIdentifier.LISTENING_MODE]?.getOrNull(0)?.toInt() ?: 3,
-                        onNoiseControlModeChanged = {
-                            device.setControlCommand(
-                                ControlCommandIdentifier.LISTENING_MODE, it
-                            )
-                        },
-                        adaptiveStrength = state.controlStates[ControlCommandIdentifier.AUTO_ANC_STRENGTH]?.getOrNull(0)?.toInt() ?: 50,
-                        onAdaptiveStrengthChanged = {
-                            device.setControlCommand(
-                                ControlCommandIdentifier.AUTO_ANC_STRENGTH, it
-                            )
-                        }
+                        otherDeviceName = otherDeviceName
                     )
                 }
             }
@@ -1309,7 +1281,7 @@ class LibrePodsService: Service() {
         }
 
         if (new == EarPresence.NONE && appDataRepository.settings.value.islandSettings.keepCompactVisible) {
-            islandWindow.close()
+            notifWindow.close()
         }
 
         var justEnabledA2dp = false
